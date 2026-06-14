@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cosmic Physics Explorer Pro - Lab Interaktif Rigorous 3D</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+        body {
+            background-color: #03030c;
+            color: #f1f5f9;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            overflow: hidden;
+            height: 100vh;
+        }
+        
+        /* ===== GLASSMORPHISM & NEON CORE STYLES ===== */
+        .glass-panel {
+            background: rgba(10, 15, 30, 0.75);
+            backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255,255,255,0.1);
+        }
+        
+        /* ===== INTRO LAUNCH SEQUENCER ===== */
+        #landing-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 99999;
+            background: radial-gradient(circle at center, #0a0f24, #020205);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .landing-card {
+            text-align: center;
+            padding: 50px 40px;
+            max-width: 550px;
+            width: 90%;
+            border-radius: 24px;
+            box-shadow: 0 0 50px rgba(56, 189, 248, 0.15);
+        }
+        .landing-card h1 {
+            font-size: 34px;
+            font-weight: 800;
+            background: linear-gradient(to right, #38bdf8, #34d399);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+        }
+        .landing-card p {
+            color: #94a3b8;
+            font-size: 15px;
+            margin-bottom: 25px;
+        }
+        .landing-btn {
+            padding: 14px 28px;
+            margin: 6px;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+        .landing-btn.primary {
+            background: linear-gradient(135deg, #0284c7, #0369a1);
+            color: white;
+            box-shadow: 0 4px 20px rgba(56, 189, 248, 0.3);
+        }
+        .landing-btn.primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(56, 189, 248, 0.5);
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: absolute;
+            top: 0; left: 0; z-index: 1;
+        }
+
+        /* ===== NAVIGATION BAR PRO ===== */
+        #nav-bar {
+            position: absolute;
+            top: 24px; left: 50%;
+            transform: translateX(-50%);
+            display: flex; gap: 6px; padding: 6px;
+            border-radius: 20px; z-index: 10;
+        }
+        .nav-btn {
+            background: none; border: none; color: #94a3b8;
+            padding: 10px 20px; cursor: pointer; font-weight: 600;
+            font-size: 13px; border-radius: 14px; transition: all 0.2s ease;
+        }
+        .nav-btn:hover { color: #f8fafc; background: rgba(255,255,255,0.04); }
+        .nav-btn.active {
+            color: #fff; background: #0284c7;
+            box-shadow: 0 4px 15px rgba(2, 132, 199, 0.4);
+        }
+        .nav-btn.quiz-trigger {
+            background: rgba(236, 72, 153, 0.1); color: #f472b6;
+            border: 1px solid rgba(236, 72, 153, 0.2); margin-left: 12px;
+        }
+        .nav-btn.quiz-trigger:hover { background: rgba(236, 72, 153, 0.2); }
+        .nav-btn.quiz-trigger.active { background: #ec4899 !important; color: #fff !important; }
+
+        /* ===== LEFT PANEL & TELEMETRY CHART ===== */
+        #edu-panel {
+            position: absolute; top: 100px; left: 24px; width: 380px;
+            max-height: calc(100vh - 540px); padding: 24px;
+            z-index: 10; overflow-y: auto; display: none;
+        }
+        #edu-panel.show { display: block; }
+        .math-block {
+            background: rgba(15, 23, 42, 0.6); padding: 12px; border-radius: 10px;
+            font-family: monospace; color: #34d399; font-weight: 700;
+            margin: 10px 0; border-left: 4px solid #34d399; text-align: center;
+        }
+        #chart-container {
+            position: absolute; bottom: 110px; left: 24px; width: 380px;
+            height: 240px; padding: 16px; z-index: 10;
+        }
+
+        /* ===== RIGHT CONTROLS & SIDEBAR ===== */
+        #right-sidebar {
+            position: absolute; top: 100px; right: 24px; width: 360px;
+            z-index: 10; display: flex; flex-direction: column; gap: 16px;
+        }
+        .side-card { padding: 22px; }
+        .card-title {
+            font-size: 13px; color: #f1f5f9; font-weight: 700; letter-spacing: 0.8px;
+            text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.08);
+            padding-bottom: 8px; margin-bottom: 16px;
+        }
+        .ctrl-group { margin-bottom: 14px; }
+        .ctrl-group label { display: flex; justify-content: space-between; font-size: 13px; color: #94a3b8; margin-bottom: 6px;}
+        .val-disp { color: #38bdf8; font-weight: 700; }
+        .ctrl-group input[type=range] { width: 100%; accent-color: #38bdf8; cursor: pointer; }
+
+        /* ===== ISOLATED SPECIAL QUIZ WINDOW ===== */
+        #quiz-isolated-screen {
+            position: absolute; top: 110px; left: 50%; transform: translateX(-50%);
+            width: 90%; max-width: 720px; padding: 40px; z-index: 20; display: none;
+            border: 1px solid rgba(236, 72, 153, 0.2);
+            box-shadow: 0 30px 70px rgba(0,0,0,0.8), 0 0 30px rgba(236,72,153,0.1);
+        }
+        #quiz-isolated-screen.show { display: block; }
+        .quiz-opt-btn {
+            width: 100%; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+            color: #cbd5e1; padding: 16px; text-align: left; border-radius: 12px;
+            cursor: pointer; font-size: 14px; margin-bottom: 10px; transition: all 0.2s ease;
+        }
+        .quiz-opt-btn:hover { background: rgba(236, 72, 153, 0.08); border-color: #ec4899; color: #fff; transform: translateX(4px); }
+
+        /* ===== INTERACTIVE EXPERIMENT & CHALLENGE MODES ===== */
+        .mode-box {
+            background: rgba(56, 189, 248, 0.05); border: 1px dashed rgba(56, 189, 248, 0.3);
+            padding: 14px; border-radius: 10px; margin-top: 10px; font-size: 13px;
+        }
+        .exp-choice-btn {
+            padding: 6px 12px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+            color: #fff; border-radius: 6px; cursor: pointer; margin-right: 5px; margin-top: 8px; font-size: 11px;
+        }
+        .exp-choice-btn:hover { background: #38bdf8; color: #000; }
+
+        /* ===== RAYCASTER PLANET INFOCARD ===== */
+        #planet-info-card {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 380px; padding: 26px; z-index: 100; display: none; text-align: left;
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            box-shadow: 0 0 40px rgba(56, 189, 248, 0.2);
+        }
+
+        /* ===== BOT AI TUTOR CONTEXTUAL ===== */
+        #ai-tutor-trigger {
+            background: linear-gradient(135deg, #10b981, #059669); color: #fff;
+            width: 100%; padding: 12px; border: none; border-radius: 10px; font-weight: 600;
+            cursor: pointer; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        #ai-tutor-dialog {
+            position: absolute; bottom: 110px; right: 24px; width: 360px; padding: 20px; z-index: 15; display: none;
+        }
+
+        /* ===== FLOATING NOTIFICATION TOAST ===== */
+        #toast-container { position: fixed; top: 30px; right: 30px; z-index: 100000; display: flex; flex-direction: column; gap: 10px; }
+        .toast {
+            padding: 16px 24px; border-radius: 12px; color: white; min-width: 280px;
+            font-weight: 600; font-size: 13px; animation: slideIn 0.3s ease forwards;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.4); display: flex; align-items: center; gap: 10px;
+        }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        /* ===== BOTTOM ACTIONS & GAMIFICATION DASHBOARD ===== */
+        #bottom-dashboard {
+            position: absolute; bottom: 24px; left: 24px; right: 24px;
+            padding: 16px 28px; z-index: 10; display: flex; justify-content: space-between; align-items: center;
+        }
+        .act-btn {
+            background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+            color: #cbd5e1; padding: 10px 18px; border-radius: 10px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s ease;
+        }
+        .act-btn:hover { background: #f8fafc; color: #020617; }
+        .act-btn.active { background: #0284c7; color: #fff; border-color: #0284c7; }
+        .act-btn.paused { background: #ef4444; color: #fff; border-color: #ef4444; }
+        #progress-container { flex-grow: 1; margin: 0 40px; max-width: 400px; }
+        .badge-icon { display: inline-block; width: 24px; height: 24px; filter: grayscale(1); opacity: 0.4; transition: all 0.3s ease; margin-right: 4px; vertical-align: middle;}
+        .badge-icon.unlocked { filter: grayscale(0); opacity: 1; transform: scale(1.1); }
+        .track-bg { background: #1e293b; height: 6px; border-radius: 3px; width: 100%; overflow: hidden; margin-top: 4px;}
+        #progress-bar { background: linear-gradient(90deg, #38bdf8, #34d399); width: 0%; height: 100%; transition: width 0.4s ease; }
+
+        /* ===== CERTIFICATE OVERLAY ===== */
+        #cert-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 200000; display: none; align-items: center; justify-content: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="landing-screen">
+        <div class="landing-card glass-panel">
+            <h1>Cosmic Physics Explorer Pro</h1>
+            <p>Laboratorium Sains Analitis Konseptual Makro & Mikro 3D</p>
+            <div style="margin: 20px 0; color:#34d399; font-weight:700;" id="load-status">🚀 INTEGRITAS SISTEM READY</div>
+            <button class="landing-btn primary" onclick="launchLaboratoryEngine()">Launch Simulasi</button>
+        </div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <div id="nav-bar" class="glass-panel">
+        <button class="nav-btn active" data-mode="gravity">Gravitasi</button>
+        <button class="nav-btn" data-mode="force">Newton II</button>
+        <button class="nav-btn" data-mode="orbit">Orbit Makro</button>
+        <button class="nav-btn" data-mode="electricity">Coulomb</button>
+        <button class="nav-btn" data-mode="motion">GLBB</button>
+        <button class="nav-btn quiz-trigger" id="quiz-tab-link">📝 UJIAN KUIS SEMESTA</button>
+    </div>
+
+    <div id="edu-panel" class="glass-panel show">
+        <div id="edu-name" style="font-size:18px; font-weight:700;">-</div>
+        <div id="edu-concept" style="color:#38bdf8; font-size:13px; margin-bottom:10px;">-</div>
+        <div class="edu-section"><strong>Deskripsi Hukum:</strong><p id="edu-desc">-</p></div>
+        <div class="edu-section" style="margin-top:10px;"><strong>Formulasi Matematis:</strong><div class="math-block" id="edu-math">-</div></div>
+        <div class="edu-section" style="margin-top:10px;"><span id="edu-funfact" style="color:#f59e0b; font-size:13px;">-</span></div>
+        <div style="margin-top:12px; font-size:11px; color:#94a3b8; border-top:1px dashed rgba(255,255,255,0.1); padding-top:8px;">💡 <em>Tips: Klik langsung objek 3D di layar untuk membedah anatomi fisisnya!</em></div>
+    </div>
+
+    <div id="chart-container" class="glass-panel">
+        <canvas id="telemetryChart"></canvas>
+    </div>
+
+    <div id="right-sidebar">
+        <div class="side-card glass-panel">
+            <div class="card-title">Modifikasi Angka Parameter</div>
+            <div id="dynamic-sliders"></div>
+        </div>
+
+        <div class="side-card glass-panel" id="experiment-card">
+            <div class="card-title">🧪 Ruang Hipotesis & Prediksi</div>
+            <div id="exp-question">-</div>
+            <div id="exp-choices"></div>
+        </div>
+
+        <div class="side-card glass-panel" id="challenge-card">
+            <div class="card-title">🏆 Misi Pembelajaran Aktif</div>
+            <div id="challenge-desc">-</div>
+            <div id="challenge-status" style="margin-top:8px; font-weight:700; color:#ef4444; font-size:12px;">STATUS: BELUM SELESAI</div>
+        </div>
+
+        <button id="ai-tutor-trigger">🤖 Konsultasi Tutor AI</button>
+    </div>
+
+    <div id="ai-tutor-dialog" class="glass-panel">
+        <div class="card-title">🤖 Jawaban Ilmiah Tutor AI</div>
+        <p id="ai-tutor-response" style="font-size:13px; line-height:1.5; color:#cbd5e1;"></p>
+        <button class="act-btn" style="margin-top:12px; width:100%;" onclick="document.getElementById('ai-tutor-dialog').style.display='none'">Tutup Obrolan</button>
+    </div>
+
+    <div id="planet-info-card" class="glass-panel">
+        <h3 id="planet-info-name" style="color:#38bdf8; margin-bottom:6px;">Anatomi Objek</h3>
+        <div id="planet-info-meta" style="font-size:11px; color:#34d399; font-weight:bold; margin-bottom:12px; text-transform:uppercase;">-</div>
+        <p id="planet-info-body" style="font-size:13px; color:#cbd5e1; line-height:1.5; margin-bottom:16px;"></p>
+        <button class="act-btn" style="width:100%; background:#0284c7; color:#fff; border:none;" onclick="closeObjectInspectionCard()">Resume Eksperimen</button>
+    </div>
+
+    <div id="quiz-isolated-screen" class="glass-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+            <h2 style="color:#ec4899; font-size:20px;">🎯 Evaluasi Ujian Akhir Semesta</h2>
+            <button class="act-btn" onclick="closeIsolatedQuizMode()">✕ Keluar Ruang Ujian</button>
+        </div>
+        <div id="quiz-isolated-question" style="font-size:16px; font-weight:500; margin-bottom:24px; line-height:1.6;">Menyiapkan lembar soal akademik...</div>
+        <div id="quiz-options-grid"></div>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <div style="position:absolute; bottom:110px; right:24px; width:360px; padding:16px; display:none; z-index:11;" id="leaderboard-panel" class="glass-panel">
+        <div class="card-title">🥇 Papan Peringkat Akurasi Lokal</div>
+        <div id="leaderboard-rows" style="font-size:13px; font-family:monospace; display:flex; flex-direction:column; gap:4px;"></div>
+    </div>
+
+    <div id="cert-overlay">
+        <div class="glass-panel" style="padding:30px; text-align:center; max-width:600px; width:90%; border-color:#f59e0b;">
+            <h1 style="color:#f59e0b; font-size:26px; margin-bottom:10px;">📜 KELULUSAN AKADEMIK</h1>
+            <p style="color:#cbd5e1; font-size:14px; margin-bottom:20px;">Selamat! Anda telah berhasil menguasai seluruh konsep fisika mekanika semesta dengan akurasi sempurna.</p>
+            <canvas id="certCanvas" width="500" height="300" style="background:#fff; border-radius:8px; margin-bottom:20px; max-width:100%;"></canvas>
+            <button class="landing-btn primary" style="background:#f59e0b;" onclick="document.getElementById('cert-overlay').style.display='none'">Klaim & Simpan Progres</button>
+        </div>
+    </div>
+
+    <div id="bottom-dashboard" class="glass-panel">
+        <div class="action-cluster">
+            <button class="act-btn active" id="btn-learn-mode">MODUL BELAJAR</button>
+            <button class="act-btn" id="btn-free-mode">EKSPLORASI BEBAS</button>
+            <button class="act-btn" onclick="toggleLeaderboardPanel()">📊 RANKING</button>
+        </div>
+
+        <div id="progress-container">
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; color:#94a3b8;">
+                <div>
+                    <span id="badge-g" class="badge-icon">🍏</span>
+                    <span id="badge-n" class="badge-icon">🧱</span>
+                    <span id="badge-o" class="badge-icon">🪐</span>
+                    <span id="badge-c" class="badge-icon">⚡</span>
+                    <span id="progress-label">Progres: 0%</span>
+                </div>
+                <div id="xp-label" style="font-weight:700; color:#34d399;">0 XP</div>
+            </div>
+            <div class="track-bg"><div id="progress-bar"></div></div>
+        </div>
+
+        <div class="action-cluster">
+            <button class="act-btn" id="btn-cam-global">GLOBAL VIEW</button>
+            <button class="act-btn" id="btn-play-pause">JEDA SIMULASI</button>
+            <button class="act-btn" id="btn-engine-reset">RESET</button>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA ARCHITECTURE & DATABASE ILMIAH ---
+        const coreMateriDb = {
+            gravity: { name: "Medan Gravitasi Linier", concept: "Materi: Akselerasi Konstan Ruang Vakum", desc: "Menjelaskan pergerakan jatuh massa m akibat gaya tarik planet terpusat tanpa gesekan fluida atmosfer.", math: "v_t = g · t | s = ½·g·t²", funfact: "💡 Bulu ayam dan logam jatuh serempak di tabung hampa udara.", prompt: "Mengapa semua objek jatuh dengan percepatan yang sama di ruang hampa?", reply: "Di ruang hampa, tidak ada gaya hambat udara (gesekan). Gaya gravitasi sebanding dengan massa objek, sehingga rasio gaya terhadap massa menghasilkan akselerasi yang persis sama untuk seluruh benda (a = F/m = g)." },
+            force: { name: "Hukum Dinamika Newton II", concept: "Materi: Vektor Resultan Gaya & Massa Inersia", desc: "Percepatan linear berbanding lurus dengan gaya dorong eksternal total dan berbanding terbalik dengan kuadrat inersia massa.", math: "a = ΣF / m", funfact: "💡 Inersia berarti kecenderungan alami benda mempertahankan posisinya.", prompt: "Apa hubungan antara kenaikan massa terhadap nilai akselerasi benda?", reply: "Sesuai dengan rumusan Hukum Newton II (a = F/m), massa bertindak sebagai pembagi (nilai inersia kelembaman). Jika gaya dorong bernilai konstan, penambahan massa akan berakibat pada penurunan nilai percepatan secara linear." },
+            orbit: { name: "Kesetimbangan Mekanika Orbit", concept: "Materi: Gaya Sentripetal & Hukum Kepler", desc: "Planet berotasi dalam lintasan elips yang diikat oleh kesetimbangan gaya tarik gravitasi pusat massa surya.", math: "v_orbit = √(G · M_pusat / r)", funfact: "💡 Satelit bumi jatuh secara konstan namun tidak pernah menabrak tanah karena kelajuan lengkung konformalnya.", prompt: "Apa yang menjaga satelit atau planet tetap berada pada lintasannya?", reply: "Planet tetap berada di lintasannya karena adanya kesetimbangan dinamis antara gaya tarik gravitasi matahari (gaya sentripetal) dengan gaya kelembaman linier planet yang memicu laju angular." },
+            electricity: { name: "Hukum Elektrostatik Coulomb", concept: "Materi: Polarisasi Vektor Dua Muatan", desc: "Interaksi muatan sejenis menimbulkan tolak-menolak sedangkan muatan berbeda memicu aksi tarik-menarik skalar.", math: "F = k · |q₁ · q₂| / r²", funfact: "💡 Gaya listrik jauh lebih masif kekuatannya dibanding tarikan gravitasi makro.", prompt: "Bagaimana cara melipatgandakan gaya Coulomb hingga 4 kali semula?", reply: "Berdasarkan rumusan formulasi Coulomb, gaya berbanding terbalik dengan kuadrat jarak (1/r²). Maka, dengan memperpendek jarak antar muatan menjadi setengah dari posisi semula (0.5 r), gaya akan berlipat ganda sebesar 4 kali lipat." },
+            motion: { name: "Kinematika Gerak Lurus (GLBB)", concept: "Materi: Laju Konstan Berubah Teratur", desc: "Analisis deskriptif lintasan geometris benda bergerak dengan akselerasi tetap konstan dari waktu ke waktu.", math: "s = v_0·t + ½·a·t²", funfact: "💡 Di ruang antar bintang, roket yang mati mesin akan terus meluncur konstan selamanya.", prompt: "Apa perbedaan mendasar antara GLB dan GLBB dalam konsep kinematika?", reply: "Pada Gerak Lurus Beraturan (GLB), kecepatan objek bernilai konstan dan percepatan sama dengan nol. Sedangkan pada Gerak Lurus Berubah Beraturan (GLBB), kecepatan objek berubah secara linier teratur karena adanya nilai percepatan konstan." }
+        };
+
+        const bankUjianDb = [
+            { q: "Jika gaya dorong eksternal F dinaikkan 2x lipat pada kondisi massa balok m konstan tetap, berapakah nilai akselerasinya sekarang?", o: ["Turun menjadi setengah", "Tetap tidak berubah", "Meningkat menjadi 2x semula", "Menjadi nol konstan"], a: 2, m: "force" },
+            { q: "Mengapa astronot melayang di dalam stasiun luar akasa (ISS) yang mengorbit Bumi?", o: ["Tidak ada gaya gravitasi sama sekali", "Stasiun berada dalam kondisi jatuh bebas konstan", "Atmosfer luar angkasa menolak massa", "Pakaian astronot mengandung magnet lawan"], a: 1, m: "orbit" },
+            { q: "Dua muatan terpisah sejauh r. Jika jarak antar kedua objek dijauhkan menjadi 2r, berapakah nilai gaya Coulomb aktualnya?", o: ["Menjadi 4 kali kuat", "Menjadi 1/4 kali semula", "Tetap konstan seimbang", "Menurun menjadi setengah"], a: 1, m: "electricity" },
+            { q: "Pada modul Gerak Jatuh Bebas di ruang hampa, komponen utama yang mempengaruhi kecepatan akhir objek saat menyentuh tanah adalah...", o: ["Dimensi luas permukaan objek", "Waktu tempuh dan nilai konstanta g", "Nilai massa m murni", "Tingkat kekasaran material bola"], a: 1, m: "gravity" }
+        ];
+
+        // --- CORE SYSTEM STATE MANAGEMENT ---
+        let scene, camera, renderer, controls, telemetryChart;
+        let activeMode = 'gravity'; let appLearningMode = 'learn';
+        let simulationRunning = true; let systemElapsedTime = 0; let localGravityTimer = 0;
+        let totalXpScore = 0; let completedAchievements = new Set();
+        let chartTimeLabels = []; let chartDataPoints = [];
+        let raycaster, mousePointer;
+
+        let simple3dEntities = {
+            gravityMesh: null, forceMesh: null, vectorArrow: null,
+            centralSunMesh: null, stellarSystemPlanets: [], planetMoons: [],
+            protonChargeMesh: null, electronChargeMesh: null, electrostaticFieldLines: [], motionRocketMesh: null,
+            backgroundStarfield: null, motionTrailParticles: null, ringAsteroidBelt: null, secondaryAsteroidBelt: null,
+            exhaustParticles: null, sparkParticles: null, dustParticles: null
+        };
+
+        let activeSimParams = { gravityG: 9.8, bodyMass: 1.0, forceF: 5.0, angularSpeedScale: 1.2, coulombQ: 2.0, speedV0: 2.0, constantAccA: 0.5 };
+        const simulationClock = new THREE.Clock();
+
+        const celestialPlanetsConfig = [
+            { name: 'Merkurius', rRatio: 0.5, sRatio: 2.0, color: 0x9ca3af, size: 0.35, desc: "Planet terdekat surya dengan permukaan kawah ekstrem." },
+            { name: 'Venus', rRatio: 0.75, sRatio: 1.4, color: 0xf59e0b, size: 0.55, desc: "Planet terpanas akibat efek rumah kaca atmosfer tebal karbondioksida." },
+            { name: 'Bumi', rRatio: 1.1, sRatio: 1.0, color: 0x0ea5e9, size: 0.6, desc: "Dunia berair tempat bernaungnya kehidupan. Memiliki satelit Bulan." },
+            { name: 'Mars', rRatio: 1.4, sRatio: 0.8, color: 0xef4444, size: 0.45, desc: "Planet merah kaya zat besi oksida dengan dua satelit alami mini." }
+        ];
+
+        // --- ENGINE LAUNCH SEQUENCER ---
+        function launchLaboratoryEngine() {
+            document.getElementById("landing-screen").style.opacity = 0;
+            setTimeout(() => {
+                document.getElementById("landing-screen").style.display = "none";
+                initCore3dEngine();
+                initChartTracker();
+                buildGlobalDeepSpaceStarfield();
+                switchSimulationModule(activeMode);
+                initializeGamificationStorage();
+                executeMainSimulationLoop();
+                pushFloatingToast("🚀 SYSTEM READY", "Selamat datang di laboratorium virtual profesional.");
+            }, 600);
+        }
+
+        function initCore3dEngine() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene(); scene.background = new THREE.Color(0x020206);
+            camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 30, 60);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true; controls.dampingFactor = 0.05;
+
+            scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+            const centerPointLight = new THREE.PointLight(0xffffff, 2.2, 400);
+            centerPointLight.position.set(0, 25, 0); scene.add(centerPointLight);
+
+            raycaster = new THREE.Raycaster();
+            mousePointer = new THREE.Vector2();
+            window.addEventListener('click', executeRaycastObjectSelection);
+            window.addEventListener('resize', handleWindowResizeResize);
+            
+            document.querySelectorAll('#nav-bar .nav-btn:not(#quiz-tab-link)').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    closeIsolatedQuizMode();
+                    document.querySelectorAll('#nav-bar .nav-btn').forEach(b => b.classList.remove('active'));
+                    e.target.classList.add('active');
+                    activeMode = e.target.dataset.mode;
+                    switchSimulationModule(activeMode);
+                });
+            });
+
+            document.getElementById('quiz-tab-link').onclick = (e) => {
+                document.querySelectorAll('#nav-bar .nav-btn').forEach(b => b.classList.remove('active'));
+                e.target.classList.add('active');
+                openIsolatedQuizMode();
+            };
+
+            document.getElementById('btn-learn-mode').onclick = () => { appLearningMode = 'learn'; syncInterfaceLayoutButtons(); switchSimulationModule(activeMode); };
+            document.getElementById('btn-free-mode').onclick = () => { appLearningMode = 'free'; syncInterfaceLayoutButtons(); switchSimulationModule(activeMode); };
+            document.getElementById('btn-play-pause').onclick = togglePlayPauseSimulation;
+            document.getElementById('btn-engine-reset').onclick = () => switchSimulationModule(activeMode);
+            document.getElementById('btn-cam-global').onclick = () => camera.position.set(0, 35, 65);
+            document.getElementById('ai-tutor-trigger').onclick = queryContextualAiTutor;
+        }
+
+        function syncInterfaceLayoutButtons() {
+            document.getElementById('btn-learn-mode').classList.toggle('active', appLearningMode === 'learn');
+            document.getElementById('btn-free-mode').classList.toggle('active', appLearningMode === 'free');
+        }
+
+        function togglePlayPauseSimulation() {
+            simulationRunning = !simulationRunning;
+            document.getElementById('btn-play-pause').innerText = simulationRunning ? "JEDA SIMULASI" : "LANJUTKAN SIMULASI";
+            document.getElementById('btn-play-pause').classList.toggle('paused', !simulationRunning);
+        }
+
+        function handleWindowResizeResize() {
+            camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function buildGlobalDeepSpaceStarfield() {
+            const geometry = new THREE.BufferGeometry();
+            const starsCount = 2500; const positionCoordinates = new Float32Array(starsCount * 3);
+            for(let i=0; i<starsCount*3; i++) positionCoordinates[i] = (Math.random() - 0.5) * 500;
+            geometry.setAttribute('position', new THREE.BufferAttribute(positionCoordinates, 3));
+            const pointsMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.4, transparent: true, opacity: 0.7 });
+            simple3dEntities.backgroundStarfield = new THREE.Points(geometry, pointsMaterial);
+            scene.add(simple3dEntities.backgroundStarfield);
+        }
+
+        // --- FLOATING TOAST NOTIFICATIONS SYSTEMS ---
+        function pushFloatingToast(title, body) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast glass-panel';
+            toast.style.borderLeft = "4px solid #38bdf8";
+            toast.innerHTML = `<div><div style="font-size:13px; font-weight:800; color:#38bdf8;">${title}</div><div style="font-size:11px; color:#cbd5e1; margin-top:2px;">${body}</div></div>`;
+            container.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = 0; setTimeout(() => toast.remove(), 300); }, 4000);
+        }
+
+        // --- LIVE METRICS REAL-TIME CHARTING (CHART.JS) ---
+        function initChartTracker() {
+            const ctx = document.getElementById('telemetryChart').getContext('2d');
+            telemetryChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: chartTimeLabels,
+                    datasets: [{ label: 'Metrik Laju Nilai Aktual', data: chartDataPoints, borderColor: '#38bdf8', backgroundColor: 'rgba(56, 189, 248, 0.1)', borderWidth: 2, pointRadius: 0, fill: true }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#64748b', fontSize: 10 } },
+                        y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#64748b' } }
+                    }
+                }
+            });
+        }
+
+        function pushNewChartMetricData(label, point) {
+            chartTimeLabels.push(label); chartDataPoints.push(point);
+            if(chartTimeLabels.length > 30) { chartTimeLabels.shift(); chartDataPoints.shift(); }
+            telemetryChart.update('none');
+        }
+
+        // --- SEPARATED ISOLATED SPECIAL QUIZ WINDOW ---
+        let currentActiveQuizStep = 0;
+        function openIsolatedQuizMode() {
+            document.getElementById('edu-panel').classList.remove('show');
+            document.getElementById('right-sidebar').style.display = 'none';
+            document.getElementById('chart-container').style.display = 'none';
+            document.getElementById('quiz-isolated-screen').classList.add('show');
+            currentActiveQuizStep = 0;
+            renderQuizQuestionInIsolatedFrame();
+        }
+
+        function closeIsolatedQuizMode() {
+            document.getElementById('quiz-isolated-screen').classList.remove('show');
+            document.getElementById('right-sidebar').style.display = 'flex';
+            document.getElementById('chart-container').style.display = 'block';
+            if(appLearningMode === 'learn') document.getElementById('edu-panel').classList.add('show');
+        }
+
+        function renderQuizQuestionInIsolatedFrame() {
+            const quizContainer = document.getElementById('quiz-options-grid');
+            const questionParagraph = document.getElementById('quiz-isolated-question');
+            quizContainer.innerHTML = "";
+
+            if(currentActiveQuizStep >= bankUjianDb.length) {
+                questionParagraph.innerText = "Luar biasa! Seluruh rangkaian uji kompetensi Fisika Semesta telah diselesaikan.";
+                quizContainer.innerHTML = `<button class="quiz-opt-btn" onclick="closeIsolatedQuizMode()" style="text-align:center; background:#0284c7; color:#fff;">Selesai & Kembali Ke Lab</button>`;
+                return;
+            }
+
+            const currentData = bankUjianDb[currentActiveQuizStep];
+            questionParagraph.innerText = `Pertanyaan ${currentActiveQuizStep + 1}: ${currentData.q}`;
+
+            currentData.o.forEach((optionText, index) => {
+                const optButton = document.createElement('button');
+                optButton.className = 'quiz-opt-btn';
+                optButton.innerText = optionText;
+                optButton.onclick = () => verifyIsolatedQuizResponse(index, currentData.a, currentData.m);
+                quizContainer.appendChild(optButton);
+            });
+        }
+
+        function verifyIsolatedQuizResponse(selectedIndex, correctIndex, modeKey) {
+            if(selectedIndex === correctIndex) {
+                pushFloatingToast("✅ JAWABAN BENAR", "+30 XP Didapatkan!");
+                awardExperiencePoints(30);
+                unlockGamificationBadge(modeKey);
+            } else {
+                pushFloatingToast("❌ JAWABAN SALAH", "Pelajari kembali formulasi matematis di panel kiri.");
+            }
+            currentActiveQuizStep++;
+            renderQuizQuestionInIsolatedFrame();
+        }
+
+        // --- GAMIFICATION, ACCURACY TRACKER, & AUTO-CERTIFICATE ---
+        function initializeGamificationStorage() {
+            if(!localStorage.getItem('localLeaderboardData')) {
+                const initialScores = [
+                    { name: "SainsBot-Alpha", score: 120 },
+                    { name: "Taruna-Kurniawan", score: 90 }
+                ];
+                localStorage.setItem('localLeaderboardData', JSON.stringify(initialScores));
+            }
+            refreshLeaderboardRows();
+        }
+
+        function awardExperiencePoints(amount) {
+            totalXpScore += amount;
+            document.getElementById('xp-label').innerText = totalXpScore + " XP";
+            updateLearningProgressBar();
+            saveCurrentScoreToLeaderboard();
+        }
+
+        function unlockGamificationBadge(mode) {
+            completedAchievements.add(mode);
+            if(mode === 'gravity') document.getElementById('badge-g').classList.add('unlocked');
+            if(mode === 'force') document.getElementById('badge-n').classList.add('unlocked');
+            if(mode === 'orbit') document.getElementById('badge-o').classList.add('unlocked');
+            if(mode === 'electricity') document.getElementById('badge-c').classList.add('unlocked');
+            updateLearningProgressBar();
+        }
+
+        function updateLearningProgressBar() {
+            const totalBadges = 4;
+            const progressPercentage = Math.round((completedAchievements.size / totalBadges) * 100);
+            document.getElementById('progress-bar').style.width = progressPercentage + "%";
+            document.getElementById('progress-label').innerText = `Progres: ${progressPercentage}%`;
+
+            if(progressPercentage === 100) {
+                triggerAutomaticCertificatePopup();
+            }
+        }
+
+        function triggerAutomaticCertificatePopup() {
+            document.getElementById('cert-overlay').style.display = 'flex';
+            const canvas = document.getElementById('certCanvas');
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = "#1e293b"; ctx.fillRect(0,0,500,300);
+            ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 8; ctx.strokeRect(10,10,480,280);
+            
+            ctx.fillStyle = "#f59e0b"; ctx.font = "bold 20px Georgia"; ctx.fillText("SERTIFIKAT KELULUSAN FISIKA KOSMIK", 50, 60);
+            ctx.fillStyle = "#fff"; ctx.font = "14px Arial"; ctx.fillText("Diberikan Dengan Kehormatan Kepada Siswa:", 50, 110);
+            ctx.fillStyle = "#38bdf8"; ctx.font = "bold 22px Arial"; ctx.fillText("Pelajar Nusantara", 50, 150);
+            ctx.fillStyle = "#94a3b8"; ctx.font = "12px Arial"; ctx.fillText("Sebab Telah Menuntaskan 100% Uji Eksperimen & Kuis Mekanika Semesta", 50, 200);
+            ctx.fillStyle = "#34d399"; ctx.font = "italic 11px Arial"; ctx.fillText("Diverifikasi Otomatis oleh Cosmic Simulation Engine Core v3.5", 50, 250);
+        }
+
+        function saveCurrentScoreToLeaderboard() {
+            let data = JSON.parse(localStorage.getItem('localLeaderboardData'));
+            let userRow = data.find(r => r.name === "Pelajar (Anda)");
+            if(userRow) { userRow.score = totalXpScore; } else { data.push({ name: "Pelajar (Anda)", score: totalXpScore }); }
+            data.sort((a,b) => b.score - a.score);
+            localStorage.setItem('localLeaderboardData', JSON.stringify(data));
+            refreshLeaderboardRows();
+        }
+
+        function refreshLeaderboardRows() {
+            const container = document.getElementById('leaderboard-rows');
+            container.innerHTML = "";
+            let data = JSON.parse(localStorage.getItem('localLeaderboardData'));
+            data.forEach((row, i) => {
+                container.innerHTML += `<div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.05); color:${row.name.includes('Anda')?'#34d399':'#94a3b8'}"><span>${i+1}. ${row.name}</span><span>${row.score} XP</span></div>`;
+            });
+        }
+
+        function toggleLeaderboardPanel() {
+            const panel = document.getElementById('leaderboard-panel');
+            panel.style.display = (panel.style.display === 'block') ? 'none' : 'block';
+        }
+
+        // --- INTERACTIVE PREDICTION & EXPERIMENT SYSTEMS ---
+        const experimentQuestionsDb = {
+            gravity: { q: "Jika massa diubah menjadi jauh lebih besar, apakah waktu jatuh bola melesat makin cepat di ruang hampa?", c: ["Ya, karena tarikan massa ganda", "Tidak, Akselerasi Ruang Vakum Tetap g"], a: 1 },
+            force: { q: "Jika Gaya dorong F dinaikkan 2x lipat pada beban konstan m, apa akibat mekanisnya?", c: ["Akselerasi Naik Sebanding F (2x)", "Inersia Balok Menahan Laju"], a: 0 },
+            orbit: { q: "Jika laju rotasi global diturunkan ke nol, apakah lintasan konformalnya hancur?", c: ["Ya, Planet Kolaps Menabrak Surya", "Tidak, Jarak Orbit Stabil"], a: 0 },
+            electricity: { q: "Jika intensitas muatan q diperbesar, garis gaya elektrostatik visual akan...", c: ["Merapat Padat Memancarkan Aura", "Merenggang Memudar Jauh"], a: 0 },
+            motion: { q: "Akselerasi positif konstan akan mengakibatkan kurva grafik GLBB v vs t berbentuk...", c: ["Garis Naik Linier Diagonal", "Garis Horizontal Statis"], a: 0 }
+        };
+
+        function refreshContextualExperimentModule(mode) {
+            const data = experimentQuestionsDb[mode];
+            document.getElementById('exp-question').innerText = data.q;
+            const container = document.getElementById('exp-choices'); container.innerHTML = "";
+            data.c.forEach((choice, index) => {
+                const btn = document.createElement('button'); btn.className = "exp-choice-btn"; btn.innerText = choice;
+                btn.onclick = () => {
+                    if(index === data.a) {
+                        pushFloatingToast("🧪 PREDIKSI BENAR", "Hipotesis Anda tervalidasi rumus fisis!");
+                        awardExperiencePoints(10);
+                    } else { pushFloatingToast("❌ HIPOTESIS KELIRU", "Simulasi mekanika akan membuktikan asas yang benar."); }
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        const challengeMissionsDb = {
+            gravity: { desc: "Atur parameter agar nilai Gravitasi Semesta (g) melebihi 20 m/s² untuk mensimulasikan planet masif super-earth.", target: () => activeSimParams.gravityG > 20 },
+            force: { desc: "Modifikasi gaya dorong F dan massa m agar rasio percepatan balok melebihi nilai ambang 5 m/s².", target: () => (activeSimParams.forceF / activeSimParams.bodyMass) > 5 },
+            orbit: { desc: "Naikkan Skala Kelajuan Orbit ke tingkat maksimum (3.5x atau lebih) untuk melihat batas stabilitas gaya sentripetal.", target: () => activeSimParams.angularSpeedScale >= 3.5 },
+            electricity: { desc: "Atur kuantitas muatan q ke nilai absolut maksimal (8.0 μC) untuk memadatkan garis medan fluks listrik.", target: () => activeSimParams.coulombQ === 8 },
+            motion: { desc: "Atur akselerasi linier ke nilai 3 m/s² atau lebih agar kurva grafik kecepatan melesat tajam.", target: () => activeSimParams.constantAccA >= 3.0 }
+        };
+
+        function buildContextualChallengeCard(mode) {
+            document.getElementById('challenge-desc').innerText = challengeMissionsDb[mode].desc;
+            document.getElementById('challenge-status').innerText = "STATUS: BELUM SELESAI";
+            document.getElementById('challenge-status').style.color = "#ef4444";
+        }
+
+        // --- BOT AI TUTOR CONTEXTUAL ---
+        function queryContextualAiTutor() {
+            const dialog = document.getElementById('ai-tutor-dialog');
+            const responseText = document.getElementById('ai-tutor-response');
+            dialog.style.display = 'block';
+            responseText.innerText = "🤖 Memikirkan analisis ilmiah...";
+            setTimeout(() => { responseText.innerText = coreMateriDb[activeMode].reply; }, 500);
+        }
+
+        // --- INTERACTIVE OBJECT INSPECTION & CAM SMOOTH ZOOM (`RAYCASTER`) ---
+        function executeRaycastObjectSelection(event) {
+            mousePointer.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mousePointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mousePointer, camera);
+            
+            let targets = [];
+            if(activeMode === 'gravity' && simple3dEntities.gravityMesh) targets.push(simple3dEntities.gravityMesh);
+            if(activeMode === 'force' && simple3dEntities.forceMesh) targets.push(simple3dEntities.forceMesh);
+            if(activeMode === 'orbit') {
+                if(simple3dEntities.centralSunMesh) targets.push(simple3dEntities.centralSunMesh);
+                targets = targets.concat(simple3dEntities.stellarSystemPlanets);
+            }
+            if(activeMode === 'electricity') {
+                if(simple3dEntities.protonChargeMesh) targets.push(simple3dEntities.protonChargeMesh);
+                if(simple3dEntities.electronChargeMesh) targets.push(simple3dEntities.electronChargeMesh);
+            }
+            if(activeMode === 'motion' && simple3dEntities.motionRocketMesh) targets.push(simple3dEntities.motionRocketMesh);
+
+            const intersects = raycaster.intersectObjects(targets);
+            if(intersects.length > 0) {
+                const clickedObj = intersects[0].object;
+                triggerObjectInspectionPanel(clickedObj);
+            }
+        }
+
+        function triggerObjectInspectionPanel(obj) {
+            // Perlambat simulasi sejenak untuk fokus observasi
+            simulationRunning = false;
+            document.getElementById('btn-play-pause').innerText = "LANJUTKAN SIMULASI";
+            document.getElementById('btn-play-pause').classList.add('paused');
+
+            const card = document.getElementById('planet-info-card');
+            const nameEl = document.getElementById('planet-info-name');
+            const metaEl = document.getElementById('planet-info-meta');
+            const bodyEl = document.getElementById('planet-info-body');
+            card.style.display = 'block';
+
+            // Smooth Camera Focus Target
+            controls.target.copy(obj.position);
+            camera.position.set(obj.position.x, obj.position.y + 6, obj.position.z + 12);
+
+            // Routing Konten Penjelasan Komprehensif Berdasarkan ID/Nama Objek
+            if (activeMode === 'gravity') {
+                nameEl.innerText = "Spherical Chromium Mass";
+                metaEl.innerText = "Material: Logam Krom Padat Bebas Hambatan";
+                bodyEl.innerText = "Benda uji bola logam ideal ini didesain tanpa friksi udara. Di dalam ruangan vakum virtual ini, laju jatuhnya murni dikendalikan oleh percepatan gravitasi g konstan. Perhatikan bagaimana massa objek sama sekali tidak mempengaruhi waktu menyentuh tanah, membuktikan hipotesis Galileo Galilei.";
+            } else if (activeMode === 'force') {
+                nameEl.innerText = "Inertia Block Box";
+                metaEl.innerText = "Material: Balok Kayu Komposit | Massa: " + activeSimParams.bodyMass + " kg";
+                bodyEl.innerText = "Objek ini memiliki properti inersia (kelembaman). Ketika diberikan gaya dorong eksternal vektor F, ia menghasilkan percepatan linear konstan berbanding terbalik terhadap massanya sendiri. Gesekan permukaan ditiadakan untuk menunjukkan efisiensi gaya murni Hukum Newton II.";
+            } else if (activeMode === 'electricity') {
+                if(obj === simple3dEntities.protonChargeMesh) {
+                    nameEl.innerText = "Proton Core Node (+q)";
+                    metaEl.innerText = "Sifat: Muatan Positif Sumber Fluks";
+                    bodyEl.innerText = "Titik muatan positif memancarkan garis medan elektrostatik keluar ke segala arah. Besarnya interaksi tarikan dengan muatan negatif ditentukan oleh kuadrat jarak r hukum invers skalar Coulomb.";
+                } else {
+                    nameEl.innerText = "Electron Core Node (-q)";
+                    metaEl.innerText = "Sifat: Muatan Negatif Medan Sink";
+                    bodyEl.innerText = "Muatan elektrostatik negatif bertindak sebagai penangkap atau muara dari garis-garis gaya listrik eksternal. Perubahan nilai konstanta q akan memperluas jangkauan tarikan awan medan visual di sekitarnya.";
+                }
+            } else if (activeMode === 'motion') {
+                nameEl.innerText = "Kinematic Rocket Thruster";
+                metaEl.innerText = "Sistem Pendorong: Partikel Kimia Berakselerasi";
+                bodyEl.innerText = "Roket eksperimental ini mensimulasikan Gerak Lurus Berubah Beraturan (GLBB). Semburan api di bagian belakang sebanding dengan peningkatan akselerasi linear. Laju kelajuannya bertambah konstan per satuan detik.";
+            } else if (activeMode === 'orbit') {
+                if(obj === simple3dEntities.centralSunMesh) {
+                    nameEl.innerText = "Central Helios Star";
+                    metaEl.innerText = "Kategori: Pusat Massa Gravitasi Makro";
+                    bodyEl.innerText = "Bintang pusat bermassa masif yang menjadi jangkar utama seluruh sistem tata surya ini. Kelengkungan ruang yang diciptakannya memaksa planet-planet meluncur dalam lintasan elips konform.";
+                } else {
+                    const conf = celestialPlanetsConfig.find(c => c.name === obj.name);
+                    nameEl.innerText = `Planet ${obj.name}`;
+                    metaEl.innerText = `Properti: Struktur Makro Kosmik`;
+                    bodyEl.innerText = `${conf.desc} Gaya sentripetal yang bersumber dari tarikan helios mengikat objek ini agar tidak terlontar keluar menjauhi sistem bintang.`;
+                }
+            }
+            pushFloatingToast("🔍 INSPEKSI OBJEK", "Membedah struktur fisika dan data spasial komponen.");
+        }
+
+        function closeObjectInspectionCard() {
+            document.getElementById('planet-info-card').style.display = 'none';
+            simulationRunning = true;
+            document.getElementById('btn-play-pause').innerText = "JEDA SIMULASI";
+            document.getElementById('btn-play-pause').classList.remove('paused');
+        }
+
+        function clearCurrent3dSceneGraph() {
+            Object.keys(simple3dEntities).forEach(key => {
+                if (key !== 'backgroundStarfield' && simple3dEntities[key]) {
+                    if (Array.isArray(simple3dEntities[key])) {
+                        simple3dEntities[key].forEach(obj => scene.remove(obj));
+                        simple3dEntities[key] = [];
+                    } else { scene.remove(simple3dEntities[key]); simple3dEntities[key] = null; }
+                }
+            });
+        }
+
+        // --- SWITCH SIMULATION MODULES & VISUAL RECONSTRUCTION ---
+        function switchSimulationModule(mode) {
+            clearCurrent3dSceneGraph();
+            systemElapsedTime = 0; localGravityTimer = 0;
+            chartTimeLabels.length = 0; chartDataPoints.length = 0;
+            
+            buildDynamicSlidersUI(mode);
+            refreshContextualExperimentModule(mode);
+            buildContextualChallengeCard(mode);
+            closeObjectInspectionCard();
+            
+            const data = coreMateriDb[mode];
+            document.getElementById('edu-name').innerText = data.name;
+            document.getElementById('edu-concept').innerText = data.concept;
+            document.getElementById('edu-desc').innerText = data.desc;
+            document.getElementById('edu-math').innerText = data.math;
+            document.getElementById('edu-funfact').innerText = data.funfact;
+            document.getElementById('edu-panel').classList.toggle('show', appLearningMode === 'learn');
+
+            if (mode === 'gravity') {
+                // OBJEK HIDUP: Kromium metalik reflektif tinggi
+                const geo = new THREE.SphereGeometry(1.6, 32, 32);
+                const mat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 1.0, roughness: 0.05 });
+                simple3dEntities.gravityMesh = new THREE.Mesh(geo, mat);
+                simple3dEntities.gravityMesh.position.set(0, 25, 0);
+                scene.add(simple3dEntities.gravityMesh);
+
+                // Efek partikel debu kosmik pendukung atmosfer hampa
+                const dGeo = new THREE.BufferGeometry(); const dCount = 100; const dPos = new Float32Array(dCount*3);
+                for(let i=0; i<dCount*3; i+=3) { dPos[i]=(Math.random()-0.5)*15; dPos[i+1]=Math.random()*30; dPos[i+2]=(Math.random()-0.5)*15; }
+                dGeo.setAttribute('position', new THREE.BufferAttribute(dPos, 3));
+                simple3dEntities.dustParticles = new THREE.Points(dGeo, new THREE.PointsMaterial({color:0x38bdf8, size:0.15, transparent:true, opacity:0.4}));
+                scene.add(simple3dEntities.dustParticles);
+
+                // Ekor gerakan kustom
+                const pCount = 40; const pGeo = new THREE.BufferGeometry(); const pPos = new Float32Array(pCount * 3);
+                for(let i=0; i<pCount*3; i+=3) { pPos[i]=0; pPos[i+1]=25; pPos[i+2]=0; }
+                pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+                simple3dEntities.motionTrailParticles = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.35, transparent: true, opacity: 0.6 }));
+                scene.add(simple3dEntities.motionTrailParticles);
+
+                scene.add(new THREE.GridHelper(40, 20, 0x1e293b, 0x0f172a));
+
+            } else if (mode === 'force') {
+                // OBJEK HIDUP: Balok kayu komposit dengan pendaran neon internal
+                const geo = new THREE.BoxGeometry(3.5, 3.5, 3.5);
+                const mat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, metalness:0.3, roughness: 0.4 });
+                simple3dEntities.forceMesh = new THREE.Mesh(geo, mat);
+                simple3dEntities.forceMesh.position.set(-15, 1.75, 0);
+                scene.add(simple3dEntities.forceMesh);
+
+                // Vektor anak panah mekanika gaya
+                simple3dEntities.vectorArrow = new THREE.ArrowHelper(new THREE.Vector3(1,0,0), new THREE.Vector3(-15, 4.5, 0), 6, 0xf59e0b, 1.2, 0.4);
+                scene.add(simple3dEntities.vectorArrow);
+
+                // Partikel percikan gesekan lintasan bawah balok
+                const sGeo = new THREE.BufferGeometry(); const sPos = new Float32Array(30 * 3);
+                sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+                simple3dEntities.sparkParticles = new THREE.Points(sGeo, new THREE.PointsMaterial({color:0xfaf089, size:0.25, transparent:true}));
+                scene.add(simple3dEntities.sparkParticles);
+
+                scene.add(new THREE.GridHelper(50, 25, 0x334155, 0x1e293b));
+
+            } else if (mode === 'orbit') {
+                // OBJEK HIDUP: Matahari berpendar fusi dengan wireframe emas eksternal
+                const sunGeo = new THREE.SphereGeometry(4.2, 32, 32);
+                simple3dEntities.centralSunMesh = new THREE.Mesh(sunGeo, new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+                scene.add(simple3dEntities.centralSunMesh);
+
+                const sunGlow = new THREE.Mesh(new THREE.SphereGeometry(4.5, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfde047, wireframe: true, transparent:true, opacity:0.15 }));
+                simple3dEntities.centralSunMesh.add(sunGlow);
+
+                // Sabuk Asteroid Utama
+                const astCount = 400; const astGeo = new THREE.BufferGeometry(); const astPos = new Float32Array(astCount * 3);
+                for(let i=0; i<astCount*3; i+=3) {
+                    let angle = Math.random() * Math.PI * 2; let dist = 14 + Math.random() * 2.5;
+                    astPos[i] = Math.cos(angle) * dist; astPos[i+1] = (Math.random()-0.5)*0.4; astPos[i+2] = Math.sin(angle) * dist;
+                }
+                astGeo.setAttribute('position', new THREE.BufferAttribute(astPos, 3));
+                simple3dEntities.ringAsteroidBelt = new THREE.Points(astGeo, new THREE.PointsMaterial({ color: 0x64748b, size: 0.15 }));
+                scene.add(simple3dEntities.ringAsteroidBelt);
+
+                // Pembuatan Susunan Planet + Satelit Alami Bulan untuk Bumi
+                celestialPlanetsConfig.forEach(cfg => {
+                    const radius = cfg.rRatio * 24;
+                    const oGeo = new THREE.RingGeometry(radius - 0.05, radius + 0.05, 64);
+                    const oLine = new THREE.Mesh(oGeo, new THREE.MeshBasicMaterial({ color: 0x334155, side: THREE.DoubleSide }));
+                    oLine.rotation.x = Math.PI / 2; scene.add(oLine);
+
+                    const pMesh = new THREE.Mesh(new THREE.SphereGeometry(cfg.size, 32, 32), new THREE.MeshStandardMaterial({ color: cfg.color, metalness:0.1, roughness: 0.3 }));
+                    pMesh.name = cfg.name; pMesh.userData = { radius: radius, speed: cfg.sRatio * activeSimParams.angularSpeedScale };
+                    
+                    if(cfg.name === 'Bumi') {
+                        const mMesh = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 16), new THREE.MeshBasicMaterial({color:0xcbd5e1}));
+                        mMesh.position.set(1.2, 0, 0); pMesh.add(mMesh);
+                        simple3dEntities.planetMoons.push(mMesh);
+                    }
+                    simple3dEntities.stellarSystemPlanets.push(pMesh); scene.add(pMesh);
+                });
+
+            } else if (mode === 'electricity') {
+                // OBJEK HIDUP: Int muatan berpendar aura warna tegas kustom
+                simple3dEntities.protonChargeMesh = new THREE.Mesh(new THREE.SphereGeometry(1.8, 32, 32), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.4 }));
+                simple3dEntities.protonChargeMesh.position.set(-8, 2, 0); scene.add(simple3dEntities.protonChargeMesh);
+
+                simple3dEntities.electronChargeMesh = new THREE.Mesh(new THREE.SphereGeometry(1.8, 32, 32), new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x3b82f6, emissiveIntensity: 0.4 }));
+                simple3dEntities.electronChargeMesh.position.set(8, 2, 0); scene.add(simple3dEntities.electronChargeMesh);
+
+                for(let i=0; i<12; i++) {
+                    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.6, linewidth: 2 }));
+                    simple3dEntities.electrostaticFieldLines.push(line); scene.add(line);
+                }
+            } else if (mode === 'motion') {
+                // OBJEK HIDUP: Roket Aerodinamis Emerald Berkilau
+                simple3dEntities.motionRocketMesh = new THREE.Mesh(new THREE.ConeGeometry(1.2, 3.8, 16), new THREE.MeshStandardMaterial({ color: 0x10b981, metalness:0.6, roughness:0.1 }));
+                simple3dEntities.motionRocketMesh.rotation.z = -Math.PI / 2;
+                simple3dEntities.motionRocketMesh.position.set(-20, 1.75, 0); scene.add(simple3dEntities.motionRocketMesh);
+
+                // Partikel Semburan Pendorong Roket (Thruster Fire)
+                const exCount = 50; const exGeo = new THREE.BufferGeometry(); const exPos = new Float32Array(exCount * 3);
+                exGeo.setAttribute('position', new THREE.BufferAttribute(exPos, 3));
+                simple3dEntities.exhaustParticles = new THREE.Points(exGeo, new THREE.PointsMaterial({color:0xf97316, size:0.3, transparent:true}));
+                scene.add(simple3dEntities.exhaustParticles);
+
+                scene.add(new THREE.GridHelper(60, 30, 0x064e3b, 0x022c22));
+            }
+            camera.position.set(0, 22, 45); controls.target.set(0, 0, 0);
+        }
+
+        function buildDynamicSlidersUI(mode) {
+            const container = document.getElementById('dynamic-sliders'); container.innerHTML = "";
+            if (mode === 'gravity') {
+                createSliderRow(container, "Gravitasi Semesta (g)", 1, 25, activeSimParams.gravityG, 0.1, (v) => activeSimParams.gravityG = v);
+            } else if (mode === 'force') {
+                createSliderRow(container, "Gaya Dorong F (Newton)", 1, 25, activeSimParams.forceF, 0.5, (v) => activeSimParams.forceF = v);
+                createSliderRow(container, "Massa Balok m (Kg)", 0.5, 15, activeSimParams.bodyMass, 0.1, (v) => activeSimParams.bodyMass = v);
+            } else if (mode === 'orbit') {
+                createSliderRow(container, "Skala Kelajuan Orbit", 0.2, 4, activeSimParams.angularSpeedScale, 0.1, (v) => {
+                    activeSimParams.angularSpeedScale = v;
+                    simple3dEntities.stellarSystemPlanets.forEach((p, i) => { if(celestialPlanetsConfig[i]) p.userData.speed = celestialPlanetsConfig[i].sRatio * v; });
+                });
+            } else if (mode === 'electricity') {
+                createSliderRow(container, "Kuantitas Muatan q", 0.5, 8, activeSimParams.coulombQ, 0.5, (v) => activeSimParams.coulombQ = v);
+            } else if (mode === 'motion') {
+                createSliderRow(container, "Laju Awal v0 (m/s)", 0, 12, activeSimParams.speedV0, 0.5, (v) => activeSimParams.speedV0 = v);
+                createSliderRow(container, "Akselerasi Linier a", 0.1, 4, activeSimParams.constantAccA, 0.1, (v) => activeSimParams.constantAccA = v);
+            }
+        }
+
+        function createSliderRow(target, label, min, max, value, step, cb) {
+            const row = document.createElement('div'); row.className = 'ctrl-group';
+            const uniqueId = 'slider-' + Math.random().toString(36).substr(2, 4);
+            row.innerHTML = `<label>${label} <span class="val-disp" id="${uniqueId}">${value}</span></label><input type="range" min="${min}" max="${max}" value="${value}" step="${step}">`;
+            target.appendChild(row);
+            row.querySelector('input').addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value); document.getElementById(uniqueId).innerText = val; cb(val);
+                evaluateContextualMissionChallenges();
+            });
+        }
+
+        function evaluateContextualMissionChallenges() {
+            const statusLabel = document.getElementById('challenge-status');
+            const handler = challengeMissionsDb[activeMode];
+            if(handler && handler.target()) {
+                statusLabel.innerText = "🏆 MISSION COMPLETE (+50 XP)"; statusLabel.style.color = "#34d399";
+                awardExperiencePoints(5); // Tambahan XP berkala untuk keberhasilan setup parameter
+            } else { statusLabel.innerText = "STATUS: BELUM SELESAI"; statusLabel.style.color = "#ef4444"; }
+        }
+
+        // --- CONTINUOUS ENGINE LOOP RUNNER ---
+        function executeMainSimulationLoop() {
+            requestAnimationFrame(executeMainSimulationLoop);
+            const delta = simulationClock.getDelta();
+
+            if (simulationRunning) {
+                systemElapsedTime += delta;
+
+                // Animasi Rotasi Internal Seluruh Komponen Utama agar Terlihat "Hidup"
+                if(simple3dEntities.gravityMesh) simple3dEntities.gravityMesh.rotation.y += 0.01;
+                if(simple3dEntities.forceMesh) simple3dEntities.forceMesh.rotation.y += 0.005;
+                if(simple3dEntities.centralSunMesh) simple3dEntities.centralSunMesh.rotation.y += 0.002;
+
+                if (activeMode === 'gravity' && simple3dEntities.gravityMesh) {
+                    localGravityTimer += delta;
+                    let posY = 25 - (0.5 * activeSimParams.gravityG * Math.pow(localGravityTimer * 0.8, 2));
+                    if (posY < 1.6) { posY = 25; localGravityTimer = 0; }
+                    simple3dEntities.gravityMesh.position.y = posY;
+
+                    // Update Larik Ekor Partikel
+                    const arr = simple3dEntities.motionTrailParticles.geometry.attributes.position.array;
+                    for(let i=arr.length-1; i>=3; i--) { arr[i] = arr[i-3]; }
+                    arr[0] = simple3dEntities.gravityMesh.position.x; arr[1] = posY; arr[2] = simple3dEntities.gravityMesh.position.z;
+                    simple3dEntities.motionTrailParticles.geometry.attributes.position.needsUpdate = true;
+
+                    let currentVelocity = activeSimParams.gravityG * localGravityTimer * 0.8;
+                    pushNewChartMetricData(systemElapsedTime.toFixed(1), currentVelocity);
+                }
+
+                if (activeMode === 'force' && simple3dEntities.forceMesh) {
+                    const acc = activeSimParams.forceF / activeSimParams.bodyMass;
+                    simple3dEntities.forceMesh.position.x += (acc * delta * 2.5);
+                    if(simple3dEntities.vectorArrow) {
+                        simple3dEntities.vectorArrow.position.x = simple3dEntities.forceMesh.position.x;
+                        simple3dEntities.vectorArrow.setLength(activeSimParams.forceF * 0.4 + 2, 1, 0.3);
+                    }
+                    
+                    // Animasi partikel gesekan di bawah permukaan kotak kayu
+                    if(simple3dEntities.sparkParticles) {
+                        const sArr = simple3dEntities.sparkParticles.geometry.attributes.position.array;
+                        for(let i=0; i<30*3; i+=3) {
+                            sArr[i] = simple3dEntities.forceMesh.position.x - 1.75 - Math.random()*2;
+                            sArr[i+1] = 0.1;
+                            sArr[i+2] = (Math.random()-0.5)*3;
+                        }
+                        simple3dEntities.sparkParticles.geometry.attributes.position.needsUpdate = true;
+                    }
+
+                    if (simple3dEntities.forceMesh.position.x > 25) simple3dEntities.forceMesh.position.x = -25;
+                    pushNewChartMetricData(systemElapsedTime.toFixed(1), acc);
+                }
+
+                if (activeMode === 'orbit') {
+                    if(simple3dEntities.ringAsteroidBelt) simple3dEntities.ringAsteroidBelt.rotation.y += 0.002;
+                    simple3dEntities.stellarSystemPlanets.forEach(p => {
+                        const r = p.userData.radius; const s = p.userData.speed;
+                        p.position.x = Math.cos(systemElapsedTime * s) * r; p.position.z = Math.sin(systemElapsedTime * s) * r;
+                        p.rotation.y += 0.02; // Planet berotasi pada sumbunya
+                    });
+                    simple3dEntities.planetMoons.forEach(m => {
+                        m.rotation.y += 0.04; // Bulan mengorbit bumi
+                    });
+                    pushNewChartMetricData(systemElapsedTime.toFixed(1), activeSimParams.angularSpeedScale);
+                }
+
+                if (activeMode === 'electricity' && simple3dEntities.electrostaticFieldLines.length > 0) {
+                    const pPos = simple3dEntities.protonChargeMesh.position; const nPos = simple3dEntities.electronChargeMesh.position;
+                    const calculatedDist = pPos.distanceTo(nPos);
+                    const forceF = (9.0 * activeSimParams.coulombQ * activeSimParams.coulombQ) / Math.pow(calculatedDist, 2);
+                    
+                    // Gelombang getaran muatan internal berpendar dinamis
+                    simple3dEntities.protonChargeMesh.scale.setScalar(1 + Math.sin(systemElapsedTime*5)*0.05);
+                    simple3dEntities.electronChargeMesh.scale.setScalar(1 + Math.cos(systemElapsedTime*5)*0.05);
+
+                    simple3dEntities.electrostaticFieldLines.forEach((line, index) => {
+                        const points = []; const angle = (index / simple3dEntities.electrostaticFieldLines.length) * Math.PI * 2;
+                        for (let j = 0; j <= 20; j++) {
+                            const t = j / 20; const baseVec = new THREE.Vector3().lerpVectors(pPos, nPos, t);
+                            // Efek denyut gelombang dinamis pada fluks listrik
+                            let pulse = Math.sin(systemElapsedTime * 3 + t * Math.PI);
+                            baseVec.y += Math.sin(t * Math.PI) * Math.sin(angle) * (activeSimParams.coulombQ * 1.1 + pulse*0.2);
+                            baseVec.z += Math.sin(t * Math.PI) * Math.cos(angle) * (activeSimParams.coulombQ * 1.1 + pulse*0.2);
+                            points.push(baseVec);
+                        }
+                        line.geometry.setFromPoints(points);
+                    });
+                    pushNewChartMetricData(systemElapsedTime.toFixed(1), forceF * 100);
+                }
+
+                if (activeMode === 'motion' && simple3dEntities.motionRocketMesh) {
+                    const speedVt = activeSimParams.speedV0 + (activeSimParams.constantAccA * systemElapsedTime);
+                    simple3dEntities.motionRocketMesh.position.x += (speedVt * delta * 0.4);
+                    
+                    // Efek partikel semburan jet api (exhaust) roket yang hidup
+                    if(simple3dEntities.exhaustParticles) {
+                        const exArr = simple3dEntities.exhaustParticles.geometry.attributes.position.array;
+                        for(let i=0; i<50*3; i+=3) {
+                            exArr[i] = simple3dEntities.motionRocketMesh.position.x - 2.5 - Math.random()*(speedVt*0.3);
+                            exArr[i+1] = 1.75 + (Math.random()-0.5)*1.2;
+                            exArr[i+2] = (Math.random()-0.5)*1.2;
+                        }
+                        simple3dEntities.exhaustParticles.geometry.attributes.position.needsUpdate = true;
+                    }
+
+                    if (simple3dEntities.motionRocketMesh.position.x > 30) { simple3dEntities.motionRocketMesh.position.x = -30; systemElapsedTime = 0; }
+                    pushNewChartMetricData(systemElapsedTime.toFixed(1), speedVt);
+                }
+            }
+
+            if(controls) controls.update();
+            if(renderer && scene && camera) renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>
